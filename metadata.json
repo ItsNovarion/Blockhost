@@ -1,0 +1,6 @@
+{
+  "name": "BlockHost",
+  "description": "Lokale Minecraft- und Gameserver auf Android erstellen, verwalten und über FRPC (Fast-Reverse-Proxy) von außen erreichbar machen.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
