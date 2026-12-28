@@ -60,9 +60,9 @@ class LocalServerEngine(
             }
         }
 
-        // Honest local management mode: keep server monitored & perform real socket + FRPC checks
-        serverDao.updateStatus(serverId, ServerStatus.ONLINE.name, System.currentTimeMillis())
+        // Honest local management mode: only report ONLINE if the local port actually responds
         if (probe.reachable) {
+            serverDao.updateStatus(serverId, ServerStatus.ONLINE.name, System.currentTimeMillis())
             appendLog(
                 serverId,
                 LogLevel.OK,
@@ -70,17 +70,18 @@ class LocalServerEngine(
                 "Lokaler Dienst auf 127.0.0.1:${server.localPort} antwortet (${probe.latencyMs} ms).",
             )
         } else {
+            serverDao.updateStatus(serverId, ServerStatus.WAITING.name, System.currentTimeMillis())
             appendLog(
                 serverId,
                 LogLevel.WARN,
                 "RUNTIME",
-                "Überwachungsmodus aktiv — kein laufender Prozess auf Port ${server.localPort}. Konfigurationsdateien bereit in ${workspaceManager.getServerDir(serverId).name}/.",
+                "Kein laufender Serverprozess auf Port ${server.localPort} gefunden. Status: Wartet.",
             )
             appendLog(
                 serverId,
                 LogLevel.INFO,
                 "HINT",
-                server.type.runtimeHint,
+                "BlockHost enthält keine eigene Java/Server-Binary. Starte ${server.version} z. B. in Termux auf Port ${server.localPort} und prüfe per 'ping' — oder trage in den Einstellungen einen lokalen Startbefehl ein.",
             )
         }
 
@@ -95,7 +96,11 @@ class LocalServerEngine(
             probeTunnelInternal(tunnel.id, serverId)
         }
 
-        return "Server '${server.name}' aktiv"
+        return if (probe.reachable) {
+            "Server '${server.name}' ist online"
+        } else {
+            "Wartet auf Serverprozess auf Port ${server.localPort}"
+        }
     }
 
     private fun launchNativeServerProcess(serverId: Long, command: String): String {
@@ -161,7 +166,9 @@ class LocalServerEngine(
 
     suspend fun stopAllServers() {
         val active = serverDao.getAllServersOnce().filter {
-            it.serverStatus == ServerStatus.ONLINE || it.serverStatus == ServerStatus.STARTING
+            it.serverStatus == ServerStatus.ONLINE ||
+                it.serverStatus == ServerStatus.STARTING ||
+                it.serverStatus == ServerStatus.WAITING
         }
         for (s in active) {
             stopServer(s.id)
@@ -215,6 +222,15 @@ class LocalServerEngine(
             "ping" -> {
                 val localProbe = FrpcConfigEngine.probeTcpEndpoint("127.0.0.1", server.localPort, 1500)
                 serverDao.updateProbe(serverId, localProbe.reachable, localProbe.latencyMs)
+                if (localProbe.reachable && server.serverStatus != ServerStatus.ONLINE) {
+                    serverDao.updateStatus(
+                        serverId,
+                        ServerStatus.ONLINE.name,
+                        if (server.lastStartedAt > 0L) server.lastStartedAt else System.currentTimeMillis(),
+                    )
+                } else if (!localProbe.reachable && server.serverStatus == ServerStatus.ONLINE && !runningProcesses.containsKey(serverId)) {
+                    serverDao.updateStatus(serverId, ServerStatus.WAITING.name, server.lastStartedAt)
+                }
                 appendLog(
                     serverId,
                     if (localProbe.reachable) LogLevel.OK else LogLevel.WARN,

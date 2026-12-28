@@ -170,6 +170,15 @@ class BlockHostRepository(
             ?: return PortProbeResult("127.0.0.1", 0, false, -1, "Server nicht gefunden")
         val result = FrpcConfigEngine.probeTcpEndpoint("127.0.0.1", server.localPort, 1500)
         serverDao.updateProbe(serverId, result.reachable, result.latencyMs)
+        if (result.reachable && server.serverStatus != ServerStatus.ONLINE) {
+            serverDao.updateStatus(
+                serverId,
+                ServerStatus.ONLINE.name,
+                if (server.lastStartedAt > 0L) server.lastStartedAt else System.currentTimeMillis(),
+            )
+        } else if (!result.reachable && server.serverStatus == ServerStatus.ONLINE) {
+            serverDao.updateStatus(serverId, ServerStatus.WAITING.name, server.lastStartedAt)
+        }
         serverEngine.appendLog(
             serverId,
             if (result.reachable) LogLevel.OK else LogLevel.WARN,

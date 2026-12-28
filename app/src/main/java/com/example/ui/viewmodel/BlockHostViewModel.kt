@@ -52,7 +52,9 @@ data class MainUiState(
         get() = when (filter) {
             ServerFilter.ALL -> servers
             ServerFilter.ONLINE -> servers.filter {
-                it.serverStatus == ServerStatus.ONLINE || it.serverStatus == ServerStatus.STARTING
+                it.serverStatus == ServerStatus.ONLINE ||
+                    it.serverStatus == ServerStatus.STARTING ||
+                    it.serverStatus == ServerStatus.WAITING
             }
             ServerFilter.STOPPED -> servers.filter {
                 it.serverStatus == ServerStatus.STOPPED || it.serverStatus == ServerStatus.ERROR

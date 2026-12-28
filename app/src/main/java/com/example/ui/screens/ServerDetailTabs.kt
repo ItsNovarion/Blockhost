@@ -69,6 +69,7 @@ import com.example.data.model.ServerStatus
 import com.example.data.model.ServerVersionCatalog
 import com.example.data.model.TunnelStatus
 import com.example.engine.FrpcConfigEngine
+import com.example.engine.TermuxBridge
 import com.example.ui.components.CopyableAddressRow
 import com.example.ui.components.PanelCard
 import com.example.ui.components.SelectionDropdownField
@@ -124,7 +125,8 @@ fun ServerStatusTab(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (isOnline) {
+                    val isWaiting = server.serverStatus == ServerStatus.WAITING
+                    if (isOnline || isWaiting) {
                         Button(
                             onClick = onStop,
                             modifier = Modifier
@@ -139,12 +141,16 @@ fun ServerStatusTab(
                             Text("Stoppen")
                         }
                         FilledTonalButton(
-                            onClick = onRestart,
+                            onClick = if (isWaiting) onProbeLocal else onRestart,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(
+                                if (isWaiting) Icons.Rounded.NetworkCheck else Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Neustart")
+                            Text(if (isWaiting) "Port-Check" else "Neustart")
                         }
                     } else {
                         Button(
@@ -176,7 +182,80 @@ fun ServerStatusTab(
                     MiniMeta("RAM-Limit", "${server.ramMb} MB")
                     MiniMeta(
                         "TCP lokal",
-                        if (server.localSocketReachable) "${server.lastLatencyMs} ms" else "Offen?",
+                        if (server.localSocketReachable) "${server.lastLatencyMs} ms" else "Geschlossen",
+                    )
+                }
+            }
+        }
+
+        // Honest runtime explanation & 1-tap Termux RUN_COMMAND bridge when port is closed
+        if (!server.localSocketReachable) {
+            item {
+                val startCmd = TermuxBridge.buildServerStartCommand(server)
+                val setupCmd = TermuxBridge.buildOneTimeSetupCommand(server.localPort)
+                val termuxInstalled = remember(context) { TermuxBridge.isTermuxInstalled(context) }
+                PanelCard(
+                    borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f),
+                ) {
+                    Text(
+                        text = "1-Tipp Start (minimal Termux)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Auf Port ${server.localPort} läuft noch kein Serverprozess. Richte Termux einmalig mit dem Ein-Zeilen-Befehl unten ein — danach startest du diesen Server per Tipp direkt im Hintergrund aus BlockHost, ohne Termux wieder zu öffnen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            val res = TermuxBridge.launchServerInTermux(context, server, background = true)
+                            res.onSuccess { msg ->
+                                onMessage(msg)
+                            }.onFailure { err ->
+                                onMessage(err.message ?: "Termux-Start fehlgeschlagen")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("termux_quick_start_button"),
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (termuxInstalled) {
+                                "Im Hintergrund über Termux starten"
+                            } else {
+                                "Termux-Brücke starten (App fehlt)"
+                            }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    CopyableAddressRow(
+                        label = "EINMALIGES SETUP (IN TERMUX EINFÜGEN)",
+                        address = setupCmd,
+                        accentColor = MaterialTheme.colorScheme.onSurface,
+                        onCopy = {
+                            copyToClipboard(context, "Termux Einmal-Setup", setupCmd)
+                            onMessage("Einmal-Setup kopiert")
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    CopyableAddressRow(
+                        label = "MANUELLER STARTBEFEHL (PORT ${server.localPort})",
+                        address = startCmd,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        onCopy = {
+                            copyToClipboard(context, "Server-Startbefehl", startCmd)
+                            onMessage("Startbefehl kopiert")
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Lege deine server.jar in ~/blockhost/server_${server.id}/ ab. Tipp danach oben auf 'Port-Check' — sobald Port ${server.localPort} antwortet, wechselt der Status auf grün Online.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

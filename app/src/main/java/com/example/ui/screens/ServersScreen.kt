@@ -157,7 +157,7 @@ fun ServersScreen(
                 ) {
                     items(state.filteredServers, key = { it.id }) { server ->
                         val tunnel = state.tunnels.firstOrNull { it.serverId == server.id }
-                        val isOnline = server.serverStatus == ServerStatus.ONLINE
+                        val isOnline = server.serverStatus == ServerStatus.ONLINE || server.serverStatus == ServerStatus.WAITING
                         PanelCard(
                             onClick = { onOpenServer(server.id) },
                             modifier = Modifier.testTag("server_card_${server.id}"),

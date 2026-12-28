@@ -122,7 +122,7 @@ fun BundledImage(
 @Composable
 fun statusColorFor(status: ServerStatus): Color = when (status) {
     ServerStatus.ONLINE -> MaterialTheme.colorScheme.primary
-    ServerStatus.STARTING, ServerStatus.STOPPING -> MaterialTheme.colorScheme.tertiary
+    ServerStatus.STARTING, ServerStatus.WAITING, ServerStatus.STOPPING -> MaterialTheme.colorScheme.tertiary
     ServerStatus.ERROR -> MaterialTheme.colorScheme.error
     ServerStatus.STOPPED -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
 }
@@ -151,7 +151,7 @@ fun StatusPulseDot(
     modifier: Modifier = Modifier,
 ) {
     val color by animateColorAsState(targetValue = statusColorFor(status), label = "status_color")
-    val isLive = status == ServerStatus.ONLINE || status == ServerStatus.STARTING
+    val isLive = status == ServerStatus.ONLINE || status == ServerStatus.STARTING || status == ServerStatus.WAITING
     val infinite = rememberInfiniteTransition(label = "pulse")
     val scale by infinite.animateFloat(
         initialValue = 1f,

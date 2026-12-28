@@ -358,7 +358,7 @@ fun DashboardScreen(
             } else {
                 items(state.servers.take(4), key = { it.id }) { server ->
                     val boundTunnel = state.tunnels.firstOrNull { it.serverId == server.id }
-                    val isOnline = server.serverStatus == ServerStatus.ONLINE
+                    val isOnline = server.serverStatus == ServerStatus.ONLINE || server.serverStatus == ServerStatus.WAITING
                     PanelCard(
                         onClick = { onOpenServer(server.id) },
                         modifier = Modifier.testTag("dashboard_server_card_${server.id}"),

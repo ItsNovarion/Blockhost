@@ -150,6 +150,7 @@ object ServerVersionCatalog {
 enum class ServerStatus(val label: String) {
     STOPPED("Gestoppt"),
     STARTING("Startet…"),
+    WAITING("Wartet"),
     ONLINE("Online"),
     STOPPING("Stoppt…"),
     ERROR("Fehler");

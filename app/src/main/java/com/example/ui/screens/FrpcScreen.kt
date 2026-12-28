@@ -66,6 +66,7 @@ import com.example.R
 import com.example.data.model.FrpcTunnelEntity
 import com.example.data.model.TunnelStatus
 import com.example.engine.FrpcConfigEngine
+import com.example.engine.TermuxBridge
 import com.example.ui.components.BundledImage
 import com.example.ui.components.CopyableAddressRow
 import com.example.ui.components.PanelCard
@@ -277,15 +278,30 @@ fun FrpcScreen(
                             if (!found && state.globalTomlPath.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 val termuxCmd = FrpcConfigEngine.buildTermuxCommand(state.globalTomlPath)
-                                OutlinedButton(
-                                    onClick = {
-                                        copyToClipboard(context, "Termux FRPC Befehl", termuxCmd)
-                                        onMessage("Termux-Befehl kopiert")
-                                    },
-                                ) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Termux-Befehl kopieren")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val res = TermuxBridge.launchFrpcInTermux(context, editableToml)
+                                            res.onSuccess(onMessage).onFailure {
+                                                onMessage(it.message ?: "FRPC-Start in Termux fehlgeschlagen")
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("frpc_termux_bg_start_button"),
+                                    ) {
+                                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Per Termux starten")
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            copyToClipboard(context, "Termux FRPC Befehl", termuxCmd)
+                                            onMessage("Termux-Befehl kopiert")
+                                        },
+                                    ) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Befehl")
+                                    }
                                 }
                             }
                         }

@@ -206,7 +206,7 @@ private fun BlockHostApp(viewModel: BlockHostViewModel) {
                             onCreateServer = { navController.navigate(ROUTE_CREATE_SERVER) },
                             onOpenServer = { id -> navController.navigate("server_detail/$id") },
                             onToggleServer = { server ->
-                                if (server.serverStatus == ServerStatus.ONLINE) {
+                                if (server.serverStatus == ServerStatus.ONLINE || server.serverStatus == ServerStatus.WAITING) {
                                     viewModel.stopServer(server.id)
                                 } else {
                                     viewModel.startServer(server.id)
@@ -229,7 +229,7 @@ private fun BlockHostApp(viewModel: BlockHostViewModel) {
                             onCreateServer = { navController.navigate(ROUTE_CREATE_SERVER) },
                             onOpenServer = { id -> navController.navigate("server_detail/$id") },
                             onToggleServer = { server ->
-                                if (server.serverStatus == ServerStatus.ONLINE) {
+                                if (server.serverStatus == ServerStatus.ONLINE || server.serverStatus == ServerStatus.WAITING) {
                                     viewModel.stopServer(server.id)
                                 } else {
                                     viewModel.startServer(server.id)
