@@ -49,8 +49,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.model.FrpcGlobalConfig
 import com.example.data.model.GameType
+import com.example.data.model.ServerVersionCatalog
 import com.example.ui.components.GameTypeIconTile
 import com.example.ui.components.PanelCard
+import com.example.ui.components.SelectionDropdownField
 import com.example.ui.components.gameAccentColor
 import kotlin.math.roundToInt
 
@@ -84,7 +86,15 @@ fun CreateServerScreen(
 
     var selectedType by remember { mutableStateOf(GameType.MINECRAFT_JAVA) }
     var serverName by remember { mutableStateOf("Survival Welt") }
-    var version by remember { mutableStateOf(GameType.MINECRAFT_JAVA.defaultVersion) }
+    var selectedEngine by remember { mutableStateOf(ServerVersionCatalog.enginesFor(GameType.MINECRAFT_JAVA).first()) }
+    var selectedVersion by remember {
+        mutableStateOf(
+            ServerVersionCatalog.versionsFor(
+                GameType.MINECRAFT_JAVA,
+                ServerVersionCatalog.enginesFor(GameType.MINECRAFT_JAVA).first(),
+            ).first()
+        )
+    }
     var localPortText by remember { mutableStateOf(GameType.MINECRAFT_JAVA.defaultPort.toString()) }
     var protocol by remember { mutableStateOf(GameType.MINECRAFT_JAVA.defaultProtocol) }
     var maxPlayersText by remember { mutableStateOf("20") }
@@ -142,7 +152,9 @@ fun CreateServerScreen(
                                 .clip(MaterialTheme.shapes.medium)
                                 .clickable {
                                     selectedType = type
-                                    version = type.defaultVersion
+                                    val newEngine = ServerVersionCatalog.enginesFor(type).first()
+                                    selectedEngine = newEngine
+                                    selectedVersion = ServerVersionCatalog.versionsFor(type, newEngine).first()
                                     localPortText = type.defaultPort.toString()
                                     frpcRemotePortText = type.defaultPort.toString()
                                     protocol = type.defaultProtocol
@@ -200,23 +212,47 @@ fun CreateServerScreen(
                             .testTag("create_server_name_input"),
                     )
                     Spacer(modifier = Modifier.height(10.dp))
+                    val engineOptions = remember(selectedType) {
+                        ServerVersionCatalog.enginesFor(selectedType)
+                    }
+                    val versionOptions = remember(selectedType, selectedEngine) {
+                        ServerVersionCatalog.versionsFor(selectedType, selectedEngine)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = version,
-                            onValueChange = { version = it },
-                            label = { Text("Version / Engine") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1.4f),
+                        SelectionDropdownField(
+                            label = "Engine",
+                            selectedValue = selectedEngine,
+                            options = engineOptions,
+                            onSelected = { newEngine ->
+                                selectedEngine = newEngine
+                                val nextVersions = ServerVersionCatalog.versionsFor(selectedType, newEngine)
+                                if (selectedVersion !in nextVersions) {
+                                    selectedVersion = nextVersions.first()
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1.15f)
+                                .testTag("create_engine_dropdown"),
                         )
-                        OutlinedTextField(
-                            value = maxPlayersText,
-                            onValueChange = { maxPlayersText = it.filter(Char::isDigit).take(3) },
-                            label = { Text("Max. Spieler") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f),
+                        SelectionDropdownField(
+                            label = "Version",
+                            selectedValue = selectedVersion,
+                            options = versionOptions,
+                            onSelected = { selectedVersion = it },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("create_version_dropdown"),
                         )
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = maxPlayersText,
+                        onValueChange = { maxPlayersText = it.filter(Char::isDigit).take(3) },
+                        label = { Text("Max. Spieler") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -385,7 +421,7 @@ fun CreateServerScreen(
                         onCreate(
                             serverName,
                             selectedType,
-                            version,
+                            ServerVersionCatalog.formatCombined(selectedVersion, selectedEngine),
                             localPortText.toIntOrNull() ?: selectedType.defaultPort,
                             protocol,
                             ramMb,

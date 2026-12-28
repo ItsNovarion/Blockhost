@@ -66,10 +66,12 @@ import com.example.data.model.LocalFileInfo
 import com.example.data.model.LogLevel
 import com.example.data.model.ServerLogEntity
 import com.example.data.model.ServerStatus
+import com.example.data.model.ServerVersionCatalog
 import com.example.data.model.TunnelStatus
 import com.example.engine.FrpcConfigEngine
 import com.example.ui.components.CopyableAddressRow
 import com.example.ui.components.PanelCard
+import com.example.ui.components.SelectionDropdownField
 import com.example.ui.components.TunnelStatusPill
 import com.example.ui.components.copyToClipboard
 import com.example.ui.components.formatFileSize
@@ -102,6 +104,11 @@ fun ServerStatusTab(
     var editPvp by remember(server.id, server.pvpEnabled) { mutableStateOf(server.pvpEnabled) }
     var editOnlineMode by remember(server.id, server.onlineMode) { mutableStateOf(server.onlineMode) }
     var editMaxPlayers by remember(server.id, server.maxPlayers) { mutableStateOf(server.maxPlayers.toString()) }
+    val parsedInitial = remember(server.id, server.version, server.gameType) {
+        ServerVersionCatalog.parseEngineAndVersion(server.type, server.version)
+    }
+    var editEngine by remember(server.id, server.version) { mutableStateOf(parsedInitial.first) }
+    var editVersion by remember(server.id, server.version) { mutableStateOf(parsedInitial.second) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -217,6 +224,31 @@ fun ServerStatusTab(
             PanelCard {
                 Text("Schnelleinstellungen", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(10.dp))
+                val engineOptions = remember(server.gameType) { ServerVersionCatalog.enginesFor(server.type) }
+                val versionOptions = remember(server.gameType, editEngine) {
+                    ServerVersionCatalog.versionsFor(server.type, editEngine)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SelectionDropdownField(
+                        label = "Engine",
+                        selectedValue = editEngine,
+                        options = engineOptions,
+                        onSelected = { newEngine ->
+                            editEngine = newEngine
+                            val nextVersions = ServerVersionCatalog.versionsFor(server.type, newEngine)
+                            if (editVersion !in nextVersions) editVersion = nextVersions.first()
+                        },
+                        modifier = Modifier.weight(1.15f),
+                    )
+                    SelectionDropdownField(
+                        label = "Version",
+                        selectedValue = editVersion,
+                        options = versionOptions,
+                        onSelected = { editVersion = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
                     value = editMotd,
                     onValueChange = { editMotd = it },
@@ -271,6 +303,7 @@ fun ServerStatusTab(
                     onClick = {
                         onUpdateServer(
                             server.copy(
+                                version = ServerVersionCatalog.formatCombined(editVersion, editEngine),
                                 motd = editMotd.trim().ifBlank { server.motd },
                                 maxPlayers = editMaxPlayers.toIntOrNull()?.coerceIn(1, 500) ?: server.maxPlayers,
                                 ramMb = ((editRam.roundToInt() / 128) * 128).coerceAtLeast(256),

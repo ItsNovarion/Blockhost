@@ -70,6 +70,83 @@ enum class GameType(
     }
 }
 
+object ServerVersionCatalog {
+    fun enginesFor(type: GameType): List<String> = when (type) {
+        GameType.MINECRAFT_JAVA -> listOf(
+            "Paper",
+            "Purpur",
+            "Fabric",
+            "Forge",
+            "NeoForge",
+            "Vanilla",
+            "Spigot",
+            "Velocity (Proxy)",
+        )
+        GameType.MINECRAFT_BEDROCK -> listOf(
+            "Nukkit",
+            "PocketMine-MP",
+            "Bedrock Dedicated",
+            "PowerNukkitX",
+        )
+        GameType.TERRARIA -> listOf(
+            "TShock",
+            "Vanilla",
+            "tModLoader",
+        )
+        GameType.VALHEIM -> listOf(
+            "Valheim Dedicated",
+            "BepInEx",
+            "Valheim Plus",
+        )
+        GameType.CUSTOM -> listOf(
+            "Custom Binary",
+            "Node.js",
+            "Python",
+            "Java JAR",
+            "Shell Script",
+        )
+    }
+
+    fun versionsFor(type: GameType, engine: String): List<String> = when (type) {
+        GameType.MINECRAFT_JAVA -> when (engine) {
+            "Velocity (Proxy)" -> listOf("3.4.0", "3.3.0", "3.2.0")
+            "NeoForge" -> listOf("1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4")
+            "Fabric" -> listOf("1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2")
+            "Forge" -> listOf("1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2", "1.18.2", "1.16.5", "1.12.2")
+            "Spigot" -> listOf("1.21.4", "1.21.1", "1.20.4", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.8")
+            "Purpur" -> listOf("1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.19.4", "1.18.2")
+            "Vanilla" -> listOf("1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.8")
+            else -> listOf("1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2")
+        }
+        GameType.MINECRAFT_BEDROCK -> when (engine) {
+            "PocketMine-MP" -> listOf("5.24.0", "5.22.0", "5.19.0", "5.14.0")
+            "PowerNukkitX" -> listOf("1.21.50", "1.21.40", "1.21.20", "1.20.80")
+            else -> listOf("1.21.50", "1.21.44", "1.21.30", "1.21.20", "1.21.0", "1.20.80", "1.20.60")
+        }
+        GameType.TERRARIA -> when (engine) {
+            "TShock" -> listOf("5.2.4 (1.4.4.9)", "5.2.1 (1.4.4.9)", "5.1.3 (1.4.4.9)", "4.5.18 (1.4.3.6)")
+            "tModLoader" -> listOf("2024.11", "2024.08", "2023.11")
+            else -> listOf("1.4.4.9", "1.4.4.5", "1.4.3.6", "1.3.5.3")
+        }
+        GameType.VALHEIM -> listOf("0.219.16", "0.218.21", "0.217.46", "0.217.38")
+        GameType.CUSTOM -> listOf("Latest", "LTS", "Stable", "v1.0")
+    }
+
+    fun formatCombined(version: String, engine: String): String = "$version ($engine)"
+
+    fun parseEngineAndVersion(type: GameType, raw: String): Pair<String, String> {
+        val engines = enginesFor(type)
+        val parsedEngine = raw.substringAfterLast('(', "")
+            .removeSuffix(")")
+            .trim()
+            .takeIf { it in engines } ?: engines.first()
+        val versions = versionsFor(type, parsedEngine)
+        val rawVersion = raw.substringBeforeLast(" (").trim()
+        val parsedVersion = versions.firstOrNull { it == rawVersion } ?: versions.first()
+        return parsedEngine to parsedVersion
+    }
+}
+
 enum class ServerStatus(val label: String) {
     STOPPED("Gestoppt"),
     STARTING("Startet…"),
